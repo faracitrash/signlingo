@@ -581,6 +581,37 @@
             outline: 3px solid rgba(88, 204, 2, .35); outline-offset: 2px;
         }
     </style>
+<style id="kampung-isyarat">
+        /* Kampung Isyarat: a small, touch-friendly pixel town. */
+        .pixel-town-scene { position: relative; isolation: isolate; overflow: hidden; min-height: 270px; border: 4px solid #263a35; border-radius: 22px; background: #b9e8ff; image-rendering: pixelated; touch-action: manipulation; }
+        .pixel-town-scene > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .pixel-town-character { position: absolute; bottom: 22%; width: 48px; height: 62px; transform: translateX(-50%); transition: left .18s steps(3, end); z-index: 3; image-rendering: pixelated; filter: drop-shadow(0 4px 0 rgba(30,48,40,.18)); }
+        .pixel-town-character.is-walking { animation: pixel-bob .22s steps(2,end) infinite alternate; }
+        @keyframes pixel-bob { to { transform: translate(-50%,-3px); } }
+        .pixel-town-npc { position: absolute; bottom: 21%; width: 48px; height: 60px; transform: translateX(-50%); z-index: 2; filter: drop-shadow(0 4px 0 rgba(30,48,40,.15)); }
+        .pixel-town-npc-name { position: absolute; bottom: calc(21% + 60px); transform: translateX(-50%); z-index: 4; white-space: nowrap; padding: 4px 8px; border: 2px solid #263a35; border-radius: 8px; background: #fff; color: #263a35; font-size: 10px; font-weight: 900; box-shadow: 0 3px 0 #263a35; }
+        .pixel-town-npc-name.done { background: #d9f99d; }
+        .pixel-control { min-height: 48px; touch-action: manipulation; user-select: none; }
+        .pixel-choice { min-height: 46px; }
+        @media (max-width: 640px) {
+            .pixel-town-scene { min-height: 235px; border-radius: 17px; }
+            .pixel-town-character { width: 39px; height: 52px; bottom: 21%; }
+            .pixel-town-npc { width: 39px; height: 50px; bottom: 20%; }
+            .pixel-town-npc-name { bottom: calc(20% + 49px); font-size: 9px; padding: 3px 6px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .pixel-town-character, .pixel-town-character.is-walking { transition: none; animation: none; } }
+    #pixel-town-scene {height:clamp(285px,48vw,480px);background:#b7dcca}
+#town-world {position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#pixel-town-scene .pixel-town-npc-name {bottom:32%;pointer-events:none;font-size:clamp(8px,1.3vw,12px)}
+        #town-pad {display:grid;grid-template-columns:repeat(3,44px);gap:3px}
+#town-pad button {height:44px;background:#355c52;border-radius:9px;touch-action:none;user-select:none}
+#town-pad button:first-child {grid-column:2}
+#town-pad button:nth-child(2) {grid-column:1}
+#tab-game .pixel-town-character {transition:none;pointer-events:none}
+.town-sign {width:clamp(44px,13vw,76px);aspect-ratio:1}
+#pixel-town-choices button {min-width:44px;min-height:44px;padding:6px 12px;background:#edf5ee;border-radius:10px;font-weight:800}
+#pixel-town-choices button:disabled {opacity:.38}
+</style>
 </head>
 <body class="bg-[#F7F9FA] text-[#4B4B4B] min-h-screen flex flex-col selection:bg-duo_green selection:text-white">
 
@@ -737,6 +768,55 @@
                     <div class="flex flex-col items-center py-5 sm:py-8 relative z-0" id="map-unit-2">
                         <div class="absolute w-3 h-full bg-gray-200 left-1/2 transform -translate-x-1/2 -z-10 rounded-full top-6"></div>
                     </div>
+                </section>
+            </main>
+
+            <!-- TAB GAME: KAMPUNG ISYARAT -->
+            <main id="tab-game" class="tab-content flex-1 flex-col space-y-5">
+                <button id="game-back" onclick="switchTab('trivia'); document.getElementById('trivia-game-entry').focus()" class="self-start rounded-xl bg-white border-2 border-gray-200 px-4 py-2 font-black text-sm"><i class="fa-solid fa-arrow-left mr-2" aria-hidden="true"></i>Kembali ke Trivia</button>
+                <section class="rounded-3xl overflow-hidden border-2 border-emerald-900 bg-[#183a35] text-white shadow-lg">
+                    <div class="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[10px] font-black uppercase tracking-[.2em] text-lime-300">KAMPUNG ISYARAT • SIBI &amp; BISINDO</span>
+                            <h2 class="text-2xl sm:text-3xl font-black mt-1">Kampung Isyarat</h2>
+                            <p class="text-sm text-emerald-100/80 mt-1">Nala pulang sore ini! Jelajahi kampung dan bantu warga menyiapkan pesta kejutan untuknya.</p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs font-black">⭐ <b id="pixel-town-stars">0</b> lencana</span>
+                            <span class="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs font-black"><span id="pixel-town-progress">0/8</span> bab</span>
+                        </div>
+                    </div>
+                    <div id="pixel-town-scene" class="pixel-town-scene mx-3 sm:mx-5 mb-3 sm:mb-4" aria-label="Kampung pixel. Bergerak dengan empat tombol arah.">
+                        <canvas id="town-world" aria-hidden="true"></canvas>
+
+                    </div>
+                    <div class="px-4 sm:px-5 pb-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <p id="pixel-town-status" class="text-xs text-emerald-50/80 text-center sm:text-left">Susuri jalan dengan tombol arah atau WASD. Dekati warga untuk bicara.</p>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <div id="town-pad" aria-label="Arah berjalan">
+                                <button data-dir="up" aria-label="Jalan ke atas">▲</button>
+                                <button data-dir="left" aria-label="Jalan ke kiri">◀</button>
+                                <button data-dir="down" aria-label="Jalan ke bawah">▼</button>
+                                <button data-dir="right" aria-label="Jalan ke kanan">▶</button>
+                            </div>
+                            <button id="pixel-town-interact" class="pixel-control px-4 rounded-xl bg-lime-400 text-emerald-950 font-black disabled:opacity-40" onclick="interactPixelTown()">Bicara</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="pixel-town-dialog" class="hidden bg-white rounded-3xl border-2 border-gray-200 p-5 sm:p-6 shadow-sm space-y-4" aria-live="polite">
+                    <div class="flex items-start gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-comment-dots"></i></div>
+                        <div class="min-w-0 flex-1"><p id="pixel-town-speaker" class="text-[10px] font-black uppercase tracking-widest text-amber-700">Warga</p><h3 id="pixel-town-question" class="font-black text-gray-800 leading-snug mt-1">Pertanyaan warga</h3></div>
+                        <button type="button" onclick="closePixelTownDialog()" class="w-9 h-9 rounded-xl bg-gray-100 text-gray-500 font-black" aria-label="Tutup percakapan">✕</button>
+                    </div>
+                    <div id="pixel-town-choices" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+                    <div id="pixel-town-feedback" class="hidden rounded-2xl p-4 text-sm font-bold" aria-live="polite"></div>
+                </section>
+
+                <section class="bg-white rounded-3xl border-2 border-gray-200 p-5 sm:p-6 shadow-sm">
+                    <div class="flex items-center justify-between gap-3 mb-4"><div><span class="text-[10px] font-black uppercase tracking-widest text-duo_green">MISI WARGA</span><h3 class="text-lg font-black text-gray-800">Pesta kepulangan Nala</h3></div><span class="text-xs font-bold text-gray-400">Salah? Coba lagi, tanpa kehilangan hati.</span></div>
+                    <div id="pixel-town-mission-list" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
                 </section>
             </main>
 
@@ -1066,9 +1146,9 @@
                             <button onclick="startTriviaSession('language')" class="mt-auto w-full py-2.5 rounded-xl bg-duo_blue text-white font-black text-sm btn-chunky btn-blue">Masuk sesi <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></button>
                         </article>
                         <article class="trivia-session-card bg-white rounded-3xl border-2 border-gray-200 p-5 shadow-sm flex flex-col gap-3">
-                            <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl"><i class="fa-solid fa-heart-handshake" aria-hidden="true"></i></div>
-                            <div><h3 class="font-black text-lg text-gray-800">Etika &amp; Budaya Tuli</h3><p class="text-xs font-bold text-gray-500">Latih cara berkomunikasi yang menghargai Teman Tuli.</p></div>
-                            <button onclick="startTriviaSession('culture')" class="mt-auto w-full py-2.5 rounded-xl bg-amber-500 text-white font-black text-sm btn-chunky btn-yellow">Masuk sesi <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></button>
+                            <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl"><i class="fa-solid fa-gamepad" aria-hidden="true"></i></div>
+                            <div><h3 class="font-black text-lg text-gray-800">Kampung Isyarat</h3><p class="text-xs font-bold text-gray-500">Jelajahi kampung dan pecahkan teka-teki SIBI dan BISINDO untuk menyiapkan pesta Nala.</p></div>
+                            <button id="trivia-game-entry" onclick="switchTab('game'); document.getElementById('game-back').focus()" class="mt-auto w-full py-2.5 rounded-xl bg-amber-500 text-white font-black text-sm btn-chunky btn-yellow">Main sekarang <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></button>
                         </article>
                         <article class="trivia-session-card bg-white rounded-3xl border-2 border-gray-200 p-5 shadow-sm flex flex-col gap-3">
                             <div class="w-12 h-12 rounded-2xl bg-green-100 text-duo_green flex items-center justify-center text-xl"><i class="fa-solid fa-bullseye" aria-hidden="true"></i></div>
@@ -6631,7 +6711,380 @@
         // ==========================================
         // 8. TAB NAVIGATION & INITIALIZATION
         // ==========================================
+        const PIXEL_TOWN_STORAGE_KEY = 'signlingo_pixel_town_v1';
+        const PIXEL_TOWN_NPCS = [
+            {"id": "surat", "name": "Mira • Sekolah", "place": "Sekolah", "x": 4.5, "y": 6.5, "system": "SIBI", "word": "SURAT", "prompt": "Sore ini Nala pulang setelah lama tinggal di luar kota. Kita bikin kejutan, yuk! Baca pesan tanganku untuk tahu benda yang harus dibawa ke rumah-rumah.", "end": "Mira melipat undangan pertama dan menyelipkannya ke tasmu. Sari sudah menunggu untuk menghiasnya."},
+            {"id": "pita", "name": "Sari • Kios kain", "place": "Kios kain", "x": 12.5, "y": 4.5, "system": "BISINDO", "word": "PITA", "prompt": "Undangan Mira sudah sampai! Aku ingin mengikat tiap gulungan dengan sesuatu yang berwarna kuning. Coba baca ejaanku.", "end": "Sari mengikat simpul terakhir. Dari balik jendela, Bimo melambai minta satu gulungan untuk bengkel."},
+            {"id": "lampu", "name": "Bimo • Bengkel", "place": "Bengkel", "x": 23.5, "y": 7.5, "system": "SIBI", "word": "LAMPION", "prompt": "Aku suka pita kuning ini. Bisa kupakai untuk menggantung hiasan yang menyala waktu senja. Tebak apa yang sedang kurakit.", "end": "Lampion pertama menyala. Cahayanya jatuh tepat di atas keranjang kosong milik Rani."},
+            {"id": "bekal", "name": "Rani • Dapur", "place": "Dapur", "x": 7.5, "y": 13.5, "system": "BISINDO", "word": "PISANG", "prompt": "Keranjangku masih kosong! Aku mau menggoreng camilan kesukaan Nala. Ini ejaan buah yang kita perlukan.", "end": "Rani membungkus gorengan hangat dalam daun. Ia menitipkan bungkusan pertama untuk Doni di kebun."},
+            {"id": "kebun", "name": "Doni • Kebun", "place": "Kebun", "x": 3.5, "y": 19.5, "system": "SIBI", "word": "MELATI", "prompt": "Wah, terima kasih buat camilannya! Untuk Nala, kupetik bunga putih yang dulu ia tanam sendiri. Baca nama bunganya.", "end": "Doni merangkai melati menjadi gelang kecil. Ini langsung mengingatkan Tia pada foto lama mereka."},
+            {"id": "kenangan", "name": "Tia • Rumah foto", "place": "Rumah foto", "x": 14.5, "y": 17.5, "system": "BISINDO", "word": "ALBUM", "prompt": "Di foto ini, tanaman Nala baru setinggi jariku! Bantu aku mencari tempat menyimpan semua foto kita.", "end": "Tia menyisipkan foto kebun hari ini di halaman terakhir. Masih ada satu halaman kosong untuk foto sore nanti."},
+            {"id": "warna", "name": "Ari • Teras seni", "place": "Teras seni", "x": 24.5, "y": 19.5, "system": "SIBI", "word": "SPANDUK", "prompt": "Semua hadiah sudah siap, tapi Nala bisa melewatkan belokan menuju pesta. Apa yang harus kita bentangkan di gerbang?", "end": "Ari membentangkan tulisan “Selamat pulang, Nala!” Di ujung lorong terlihat koper merah yang kalian kenal."},
+            {"id": "pulang", "name": "Nala • Gerbang pesta", "place": "Gerbang pesta", "x": 21.5, "y": 12.5, "system": "BISINDO", "word": "SAHABAT", "prompt": "Aku ingat lampion itu… dan ini bunga dari kebunku! Ada satu kata untuk kalian semua. Bisa baca ejaan tanganku?", "end": "Nala mengenakan gelang melati dan menggandeng kalian untuk berfoto. Klik! Foto kalian mengisi halaman terakhir. Di bawah lampion, pisang goreng dibagi sampai tinggal remah."}
+        ];
+        function nextTownChapter() { return PIXEL_TOWN_NPCS.find(npc => !pixelTownState.completed.includes(npc.id)); }
+        const villageMap = [
+            '#############################',
+            '#ggggg.gggg.ggggg~~gg.gggggg#',
+            '#gTggg.ggggHHHggg~~gg.gTgggg#',
+            '#ggggg.gTggHHHggg~~gg.gggggg#',
+            '#ggHHH.gggg..gggg~~gT.gggggg#',
+            '#ggHHH.gggg.ggggg~~gg.HHHggg#',
+            '#ggg...gggg.ggggg~~gg.HHHggg#',
+            '#ggggg.gggg.ggTgg~~gg...gggg#',
+            '#ggggg.gggg.ggggg~~gg.ggggTg#',
+            '#................==.........#',
+            '#................==.HHH.....#',
+            '#gTgggHHHgg.ggggg~~gHHHggggg#',
+            '#gggggHHHgg.Tgggg~~gg.gggggg#',
+            '#ggggg..ggg.ggggg~~gg.ggggTg#',
+            '#ggggg.gggg.ggggg~~gg.gggggg#',
+            '#ggggg.gggg.gHHHg~~gg.gggggg#',
+            '#............HHH.==.........#',
+            '#gHHHg.gggg....gg~~gg.gHHHgg#',
+            '#gHHHg.gggg.ggggg~~gg.gHHHgg#',
+            '#gg....ggTg.ggggg~~gg....ggg#',
+            '#ggggg.gggg.gggTg~~gg.gggggg#',
+            '#############################',
+        ];
+        function canWalkTown(x,y) {
+            const radius = .18;
+            return [-radius,radius].every(dx => [-radius,radius].every(dy =>
+                ['.', 'g', '='].includes(villageMap[Math.floor(y+dy)]?.[Math.floor(x+dx)])));
+        }
+        let pixelTownState = { layout: 3, x: 5.5, y: 7.5, completed: [] };
+        let townWord = '';
+        let townLetters = [];
+        let activePixelNpcId = null;
+        try {
+            const savedPixelTown = JSON.parse(localStorage.getItem(PIXEL_TOWN_STORAGE_KEY) || 'null');
+            if (savedPixelTown && typeof savedPixelTown === 'object') {
+                if (savedPixelTown.layout === 3 && canWalkTown(savedPixelTown.x,savedPixelTown.y)) {
+                    pixelTownState.x = savedPixelTown.x;
+                    pixelTownState.y = savedPixelTown.y;
+                }
+                if (Array.isArray(savedPixelTown.completed)) pixelTownState.completed = savedPixelTown.completed.filter(id => PIXEL_TOWN_NPCS.some(npc => npc.id === id));
+            }
+        } catch (_) {}
+
+        function savePixelTownState() {
+            try { localStorage.setItem(PIXEL_TOWN_STORAGE_KEY, JSON.stringify(pixelTownState)); } catch (_) {}
+        }
+
+        // Orthographic camera. World units are shared by the buildings, scenery and actors.
+        let townFacing = 1;
+        function drawTown(time = 0, walking = false) {
+            const canvas = document.getElementById('town-world');
+            const width = Math.round(canvas.clientWidth);
+            const height = Math.round(canvas.clientHeight);
+            if (!width || !height) return;
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
+            }
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            const cell = Math.max(42,Math.min(78,width/10,height/6));
+            const unit = cell/5;
+            const row = cell*.73;
+            const cameraX = Math.max(0,Math.min(villageMap[0].length*cell-width,pixelTownState.x*cell-width/2));
+            const cameraY = Math.max(0,Math.min(villageMap.length*row-height,pixelTownState.y*row-height/2));
+            function point(x,z,y) {
+                return [x*unit-cameraX+y*unit*.16,z*unit*.73-cameraY-y*unit*.84];
+            }
+            function face(vertices,color) {
+                ctx.fillStyle=color;
+                ctx.beginPath();
+                vertices.forEach(([x,z,y],i) => {
+                    const [px,py]=point(x,z,y);
+                    if (i) ctx.lineTo(Math.round(px),Math.round(py));
+                    else ctx.moveTo(Math.round(px),Math.round(py));
+                });
+                ctx.closePath();
+                ctx.fill();
+            }
+            function box(x,z,y,w,d,h,colors) {
+                const l=x-w/2,r=x+w/2,b=z-d/2,f=z+d/2,t=y+h;
+                face([[r,b,y],[r,f,y],[r,f,t],[r,b,t]],colors[2]);
+                face([[l,f,y],[r,f,y],[r,f,t],[l,f,t]],colors[1]);
+                face([[l,b,t],[r,b,t],[r,f,t],[l,f,t]],colors[0]);
+            }
+            ctx.fillStyle='#a4c98c'; ctx.fillRect(0,0,width,height);
+            const objects=[];
+            villageMap.forEach((line,y)=>[...line].forEach((tile,x)=>{
+                const a=x*5+2.5,b=y*5+2.5;
+                if (a*unit-cameraX < -cell*3 || a*unit-cameraX > width+cell*3 ||
+                    b*unit*.73-cameraY < -cell*2 || b*unit*.73-cameraY > height+cell*3) return;
+                if (tile === '.' || tile === '=') {
+                    const bridge = tile === '=';
+                    box(a,b,0,5,5,.04,bridge?['#b68259','#805e45','#79563f']:['#ead7ae','#d3be99','#c3ad8e']);
+                    if (bridge) for(const offset of [-2,0,2]) box(a+offset,b,.05,.12,5,.02,['#966c4a','#966c4a','#966c4a']);
+                } else if (tile === '~') {
+                    box(a,b,0,5,5,.02,['#73b9c5','#73b9c5','#73b9c5']);
+                    box(a+.5,b-.4,.03,1.4,.17,.02,['#abd9d9','#abd9d9','#abd9d9']);
+                } else if(tile === '#' || tile === 'T') {
+                    objects.push({z:b+1,paint:()=>{
+                        box(a,b,0,1.05,1,2.8,['#966c50','#805840','#704b39']);
+                        box(a,b,2,3.8,3.7,1.7,['#84ba76','#56916c','#609771']);
+                        box(a,b,3.7,2.6,2.5,1.5,['#9fca81','#6da670','#76a875']);
+                    }});
+                } else if(tile === 'g' && (x+2*y)%3===0) {
+                    box(a,b,0,.22,.28,.38,['#ffdf88','#e5ad69','#efba72']);
+                }
+            }));
+            const roofs = ['#c87559','#997aa9','#67919f','#d58b57','#80aa70','#889fc5','#ce817a','#d4a84d'];
+            PIXEL_TOWN_NPCS.forEach((npc,i)=>{
+                const a=npc.x*5, b=(npc.y-1.5)*5;
+                const roof=[roofs[i],'#795c5a','#85655a'];
+                objects.push({z:b+4.8,paint:()=>{
+                    if(i===4) {
+                        for(const offset of [-4,0,4]){
+                            box(a+offset,b,0,2.8,8,.45,['#b08961','#906849','#805d44']);
+                            for(const dz of [-2.5,0,2.5]) {
+                                box(a+offset,b+dz,.45,1.55,1.55,.95,['#7aaa68','#58865c','#639760']);
+                                box(a+offset,b+dz,1.4,.85,.85,.36,['#fff5cf','#eadcb7','#efdcba']);
+                            }
+                        }
+                        return;
+                    }
+                    box(a,b,0,14,9,.45,['#c7b797','#ae997d','#a59278']);
+                    box(a,b,.45,13,8,4.7,['#fff0cc','#f5dcad','#d4bb91']);
+                    box(a,b+4.1,.45,2.2,.3,3.4,['#b38561','#986c50','#886047']);
+                    for(const side of [-4.3,4.3]){
+                        box(a+side,b+4.13,2,2.2,.3,1.8,['#c6edef','#8ebfc5','#749fa7']);
+                        box(a+side,b+4.32,1.85,2.6,.45,.24,['#cfaf80','#a88d69','#b29877']);
+                    }
+                    for(let tier=0;tier<4;tier++) box(a,b,5.15+tier*.64,14.6-tier*.28,9.6-tier*2,.7,roof);
+                    if(i===1 || i===3) for(let stripe=0;stripe<7;stripe++)
+                        box(a-4.5+stripe*1.5,b+4.7,3.9,1.5,2,.36,stripe%2?roof:['#fff6cd','#eadfb5','#dfd1a7']);
+                }});
+            });
+            function place(x,y,draw) {
+                objects.push({z:y*5+.5,paint:()=>draw(x*5,y*5)});
+            }
+            function actor(a,b,shirt,skin,facing,stride) {
+                box(a,b,.16,1.9,1.05,.06,['#b4a780','#b4a780','#b4a780']);
+                const pants=['#535e73','#43506b','#384257'];
+                for(const side of [-1,1]) box(a+side*.38,b+side*stride,.2,.56,.76,1.12,pants);
+                box(a,b,1.32,1.65,.9,1.45,shirt);
+                for(const side of [-1,1]) box(a+side*.99,b-side*stride,1.42,.43,.65,1.05,skin);
+                box(a,b,2.77,1.65,1.32,1.46,skin);
+                box(a,b-.07,3.96,1.8,1.48,.64,['#524641','#433b37','#362f31']);
+                for(const eye of [-.37,.37]) box(a+eye+facing*.12,b+.69,3.45,.15,.08,.2,pants);
+            }
+            const residents=[['#efb08b','#cb785f','#ab6354'],['#b3a3df','#917cb6','#786398'],['#86cac3','#57a59e','#438e88']];
+            const skins=[['#edba91','#e4aa7f','#cc8d6c'],['#ce9774','#be8667','#a27155']];
+            PIXEL_TOWN_NPCS.forEach((npc,i)=>place(npc.x,npc.y,(a,b)=>actor(a,b,residents[i%residents.length],skins[i%2],1,0)));
+            place(pixelTownState.x,pixelTownState.y,(a,b)=>actor(a,b,['#ade56d','#72ba50','#579644'],skins[0],townFacing,walking?Math.sin(time/78)*.38:0));
+            objects.sort((a,b)=>a.z-b.z).forEach(item=>item.paint());
+            PIXEL_TOWN_NPCS.forEach(npc=>{
+                const label=document.querySelector('[data-npc-name="'+npc.id+'"]');
+                const [x,y]=point(npc.x*5,npc.y*5,5);
+                label.style.left=x+'px';
+                label.style.bottom=(height-y+2)+'px';
+            });
+        }
+        for (const npc of PIXEL_TOWN_NPCS) {
+            const label = document.createElement('span');
+            label.className = 'pixel-town-npc-name';
+            label.dataset.npcName = npc.id;
+            label.textContent = npc.name;
+            document.getElementById('pixel-town-scene').append(label);
+        }
+        new ResizeObserver(()=>drawTown()).observe(document.getElementById('town-world'));
+
+        function renderPixelTown() {
+            drawTown();
+            const doneCount = pixelTownState.completed.length;
+            const progress = document.getElementById('pixel-town-progress');
+            const stars = document.getElementById('pixel-town-stars');
+            if (progress) progress.innerText = `${doneCount}/${PIXEL_TOWN_NPCS.length}`;
+            if (stars) stars.innerText = String(doneCount);
+            document.querySelectorAll('[data-npc-name]').forEach(label => label.classList.toggle('done', pixelTownState.completed.includes(label.dataset.npcName)));
+            const missionList = document.getElementById('pixel-town-mission-list');
+            if (missionList) missionList.innerHTML = PIXEL_TOWN_NPCS.map((npc, index) => {
+                const complete = pixelTownState.completed.includes(npc.id);
+                const icon = complete ? 'fa-circle-check' : (npc === nextTownChapter() ? 'fa-location-dot' : 'fa-envelope');
+                return `<article class="rounded-2xl border-2 ${complete ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-gray-50'} p-4 flex items-center gap-3"><div class="w-10 h-10 rounded-xl ${complete ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'} flex items-center justify-center"><i class="fa-solid ${icon}"></i></div><div class="min-w-0 flex-1"><p class="font-black text-sm text-gray-800">Bab ${index+1} · ${npc.place}</p><p class="text-xs font-bold text-gray-500">${complete ? 'Misi selesai • +10 XP' : 'Temui ' + npc.name.split(' • ')[0]}</p></div><span class="text-lg">${complete ? '⭐' : '🔒'}</span></article>`;
+            }).join('');
+            updatePixelTownControls();
+        }
+
+        function getNearestPixelNpc() {
+            return PIXEL_TOWN_NPCS.reduce((nearest, npc) => {
+                const distance = Math.hypot(pixelTownState.x - npc.x, pixelTownState.y - npc.y);
+                return !nearest || distance < nearest.distance ? { npc, distance } : nearest;
+            }, null);
+        }
+
+        function townBearing(npc) {
+            const dx = npc.x - pixelTownState.x, dy = npc.y - pixelTownState.y;
+            if (Math.hypot(dx,dy)<.85) return '• di sini';
+            return ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+        }
+
+        function updatePixelTownControls() {
+            const interaction = document.getElementById('pixel-town-interact');
+            const status = document.getElementById('pixel-town-status');
+            if (!interaction) return;
+            const nearest = getNearestPixelNpc();
+            const close = nearest && nearest.distance <= .85;
+            const chapter = nextTownChapter();
+            const available = !chapter || chapter === nearest.npc || pixelTownState.completed.includes(nearest.npc.id);
+            interaction.disabled = !close || !available;
+            interaction.innerText = close && available ? `Bicara: ${nearest.npc.name.split(' • ')[0]}` : 'Dekati warga';
+            if (status) status.innerText = chapter
+                ? 'Bab ' + (pixelTownState.completed.length + 1) + ' dari 8 · Temui ' + chapter.name + ' ' + townBearing(chapter)
+                : 'Pesta dimulai! Semua bab selesai. Kamu boleh mengunjungi warga lagi.';
+            PIXEL_TOWN_NPCS.forEach(npc => {
+                const name = document.querySelector(`[data-npc-name="${npc.id}"]`);
+                if (name) name.style.outline = close && nearest.npc.id === npc.id ? '3px solid #58cc02' : 'none';
+            });
+        }
+
+        const townDirections = {left:[-1,0], right:[1,0], up:[0,1], down:[0,-1]};
+        const townKeys = {arrowleft:'left', a:'left', arrowright:'right', d:'right', arrowup:'up', w:'up', arrowdown:'down', s:'down'};
+        const heldTownInputs = new Map();
+        let townFrame = 0, lastTownFrame = 0;
+
+        function stopTownWalk() {
+            heldTownInputs.clear();
+            cancelAnimationFrame(townFrame);
+            if (townFrame) savePixelTownState();
+            townFrame = lastTownFrame = 0;
+            drawTown();
+        }
+
+        function walkTown(time) {
+            if (!heldTownInputs.size || activePixelNpcId || !document.getElementById('tab-game').classList.contains('active')) return stopTownWalk();
+            const scene = document.getElementById('pixel-town-scene');
+            const step = Math.min(time - (lastTownFrame || time), 48) * .0034;
+            lastTownFrame = time;
+            let dx = 0, dy = 0;
+            for (const dir of new Set(heldTownInputs.values())) {
+                dx += townDirections[dir][0];
+                dy += townDirections[dir][1];
+            }
+            const length = Math.hypot(dx, dy) || 1;
+            const nextX = pixelTownState.x + dx*step/length;
+            const nextY = pixelTownState.y - dy*step/length;
+            if(canWalkTown(nextX,pixelTownState.y)) pixelTownState.x=nextX;
+            if(canWalkTown(pixelTownState.x,nextY)) pixelTownState.y=nextY;
+            if (dx) townFacing = Math.sign(dx);
+            drawTown(time, Boolean(dx || dy));
+            updatePixelTownControls();
+            townFrame = requestAnimationFrame(walkTown);
+        }
+
+        function startTownWalk(input, dir) {
+            if (activePixelNpcId) return;
+            heldTownInputs.set(input, dir);
+            if (!townFrame) townFrame = requestAnimationFrame(walkTown);
+        }
+
+        for (const btn of document.querySelectorAll('#town-pad button')) {
+            btn.onpointerdown = e => {
+                btn.setPointerCapture(e.pointerId);
+                startTownWalk(e.pointerId, btn.dataset.dir);
+            };
+            btn.onlostpointercapture = e => heldTownInputs.delete(e.pointerId);
+        }
+        window.addEventListener('blur', stopTownWalk);
+        document.addEventListener('keydown', e => {
+            if (!document.getElementById('tab-game').classList.contains('active') || e.ctrlKey || e.altKey || e.metaKey) return;
+            if (activePixelNpcId) {
+                if (e.key === 'Escape') closePixelTownDialog();
+                return;
+            }
+            const key = e.key.toLowerCase();
+            if (townKeys[key]) {
+                e.preventDefault();
+                startTownWalk(key, townKeys[key]);
+            } else if (key === 'e' && !e.repeat) interactPixelTown();
+        });
+        document.addEventListener('keyup', e => heldTownInputs.delete(e.key.toLowerCase()));
+
+        function interactPixelTown() {
+            const {npc, distance} = getNearestPixelNpc();
+            const chapter = nextTownChapter();
+            if (distance > .85 || activePixelNpcId || (chapter !== npc && !pixelTownState.completed.includes(npc.id))) return;
+            stopTownWalk();
+            activePixelNpcId = npc.id;
+            townWord = npc.word;
+            townLetters = [];
+            const dialog = document.getElementById('pixel-town-dialog');
+            document.getElementById('pixel-town-speaker').textContent = npc.name;
+            document.getElementById('pixel-town-question').textContent = npc.prompt + ' Baca ejaan ' + npc.system + ' dari kiri ke kanan. Kata apa yang ditunjukkan?';
+            document.getElementById('pixel-town-feedback').classList.add('hidden');
+            const area = document.getElementById('pixel-town-choices');
+            area.className = 'space-y-3';
+            area.innerHTML = '<div class="flex gap-2 flex-wrap">' + [...townWord].map(letter =>
+                '<div class="town-sign">' + renderSignHandIllustration(npc.system, letter) + '</div>').join('') +
+                '</div><output class="block font-black tracking-widest" aria-live="polite"></output><div class="flex flex-wrap gap-2" data-bank></div><button data-undo>Hapus terakhir</button>';
+            const bank = area.querySelector('[data-bank]');
+            const extra = shuffleItems([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(l => !townWord.includes(l))).slice(0,2);
+            const undo = area.querySelector('[data-undo]');
+            function showAnswer() {
+                area.querySelector('output').textContent = townLetters.map(b => b.textContent).join(' ') + ' _'.repeat(townWord.length - townLetters.length);
+                undo.disabled = !townLetters.length;
+            }
+            undo.onclick = () => {
+                townLetters.pop().disabled = false;
+                document.getElementById('pixel-town-feedback').classList.add('hidden');
+                showAnswer();
+            };
+            for (const letter of shuffleItems([...townWord, ...extra])) {
+                const tile = document.createElement('button');
+                tile.textContent = letter;
+                tile.onclick = () => {
+                    if (townLetters.length >= townWord.length) return;
+                    tile.disabled = true;
+                    townLetters.push(tile);
+                    showAnswer();
+                    if (townLetters.length < townWord.length) return;
+                    const correct = townLetters.map(b => b.textContent).join('') === townWord;
+                    const feedback = document.getElementById('pixel-town-feedback');
+                    feedback.className = 'rounded-xl p-3 font-bold ' + (correct ? 'bg-green-50 text-green-800' : 'bg-amber-50 text-amber-800');
+                    if (!correct) {
+                        feedback.textContent = 'Belum cocok. Hapus huruf terakhir untuk memperbaiki ejaan.';
+                        undo.focus();
+                        return;
+                    }
+                    bank.querySelectorAll('button').forEach(b => b.disabled = true);
+                    undo.disabled = true;
+                    const first = !pixelTownState.completed.includes(npc.id);
+                    if (first) {
+                        pixelTownState.completed.push(npc.id);
+                        savePixelTownState();
+                        addXP(10);
+                    }
+                    feedback.textContent = townWord + '! ' + npc.end + (first ? ' Kamu mendapat 10 XP.' : '');
+                    if (pixelTownState.completed.length === PIXEL_TOWN_NPCS.length) {
+                        feedback.textContent += ' Tamat — Pesta Kepulangan Nala.';
+                        if (first && !matchMedia('(prefers-reduced-motion: reduce)').matches) window.confetti?.({particleCount:85,spread:85});
+                    } else feedback.textContent += ' Berikutnya, temui ' + nextTownChapter().name + '.';
+                    const next = document.createElement('button');
+                    next.textContent = 'Kembali ke kampung';
+                    next.onclick = closePixelTownDialog;
+                    area.append(next);
+                    renderPixelTown();
+                    next.focus();
+                };
+                bank.append(tile);
+            }
+            showAnswer();
+            dialog.classList.remove('hidden');
+            bank.firstElementChild.focus();
+        }
+
+        function closePixelTownDialog() {
+            document.getElementById('pixel-town-dialog').classList.add('hidden');
+            activePixelNpcId = null;
+            document.getElementById('pixel-town-interact').focus({preventScroll:true});
+        }
+
         const PAGE_META = {
+            game: { title: 'Kampung Isyarat', subtitle: 'Jelajahi kampung pixel, bantu warga, dan belajar kosakata isyarat' },
             learn: { title: 'Petualangan Belajar Isyarat', subtitle: 'Selesaikan setiap tahap untuk menguasai abjad SIBI & BISINDO' },
             materials: { title: 'Pustaka Materi Visual', subtitle: 'Pelajari bentuk jari A-Z, kosakata harian, dan etika budaya Tuli' },
             translator: { title: 'Kamera Isyarat', subtitle: 'Latih huruf dan rangkai kata dengan SIBI atau BISINDO' },
@@ -6640,13 +7093,16 @@
         };
 
         function switchTab(tabId) {
+            if (tabId === 'trivia' && document.getElementById('tab-game').classList.contains('active')) backToTriviaHub();
+            const navTab = tabId === 'game' ? 'trivia' : tabId;
+            if (tabId !== "game" && activePixelNpcId) closePixelTownDialog();
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             const targetEl = document.getElementById(`tab-${tabId}`);
             if (targetEl) targetEl.classList.add('active');
 
             // Update Mobile Bottom Nav
             document.querySelectorAll('.nav-btn').forEach(btn => {
-                if (btn.dataset.target === `tab-${tabId}`) {
+                if (btn.dataset.target === `tab-${navTab}`) {
                     btn.classList.remove('text-gray-400', 'hover:text-gray-600');
                     btn.classList.add('text-duo_green');
                 } else {
@@ -6657,7 +7113,7 @@
 
             // Update Desktop Sidebar Nav
             document.querySelectorAll('.sidebar-btn').forEach(btn => {
-                if (btn.dataset.target === `tab-${tabId}`) {
+                if (btn.dataset.target === `tab-${navTab}`) {
                     btn.className = 'sidebar-btn flex items-center justify-between px-4 py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider border-2 border-duo_green bg-green-50 text-duo_green transition';
                 } else {
                     btn.className = 'sidebar-btn flex items-center justify-between px-4 py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider border-2 border-transparent text-gray-500 hover:bg-gray-100 transition';
@@ -6690,6 +7146,7 @@
 
         // Boot App
         renderMap();
+        renderPixelTown();
         renderMaterials();
         renderQuickGuide();
         renderStreakCalendars();
