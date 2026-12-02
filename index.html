@@ -4289,10 +4289,14 @@
             }
             const unit = gameState.units.find(u => u.id === unitId);
             if (!unit) return;
+            const originalStage = unit.stages[stageIdx];
             activeLesson = {
                 unitId,
                 stageIdx,
-                stage: unit.stages[stageIdx],
+                stage: {
+                    ...originalStage,
+                    questions: shuffleItems(originalStage.questions)
+                },
                 qIdx: 0,
                 isReplay: unit.completed.includes(stageIdx),
                 wrongAnswers: 0
@@ -4320,6 +4324,8 @@
             if (!activeLesson) return;
             const { stage, qIdx } = activeLesson;
             const q = stage.questions[qIdx];
+            const randomizedOptions = Array.isArray(q.options) ? shuffleItems(q.options) : [];
+            const randomizedPool = Array.isArray(q.pool) ? shuffleItems(q.pool) : [];
             selectedOption = null;
             builderAnswer = [];
             lessonChecked = false;
@@ -4351,7 +4357,7 @@
                         ${renderSignHandIllustration(q.prefix, q.target)}
                     </div>
                     <div class="grid grid-cols-2 gap-3">
-                        ${q.options.map(opt => `
+                        ${randomizedOptions.map(opt => `
                             <button onclick="selectQuizOption('${opt}', this)" class="quiz-opt-btn py-4 rounded-2xl border-2 border-gray-200 bg-white font-black text-2xl text-gray-800 btn-chunky btn-gray hover:bg-gray-50 transition">${opt}</button>
                         `).join('')}
                     </div>
@@ -4359,7 +4365,7 @@
             } else if (q.type === 'txt2img') {
                 optsEl.innerHTML = `
                     <div class="grid grid-cols-2 gap-3.5">
-                        ${q.options.map(opt => `
+                        ${randomizedOptions.map(opt => `
                             <button onclick="selectQuizOption('${opt}', this)" class="quiz-opt-btn p-3 rounded-3xl border-2 border-gray-200 bg-white btn-chunky btn-gray hover:bg-gray-50 transition flex items-center justify-center">
                                 <div class="w-24 h-24">${renderSignHandIllustration(q.prefix, opt)}</div>
                             </button>
@@ -4370,7 +4376,7 @@
                 optsEl.innerHTML = `
                     <div id="builder-slots" class="min-h-[64px] p-3 mb-5 rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50 flex flex-wrap justify-center gap-2"></div>
                     <div id="builder-pool" class="grid grid-cols-4 gap-2.5">
-                        ${q.pool.map((ltr, i) => `
+                        ${randomizedPool.map((ltr, i) => `
                             <button onclick="pickBuilderLetter('${ltr}', ${i}, this)" class="p-2 rounded-2xl border-2 border-gray-200 bg-white btn-chunky btn-gray flex flex-col items-center">
                                 <div class="w-12 h-12">${renderSignHandIllustration(q.prefix, ltr)}</div>
                                 <span class="text-xs font-black text-gray-700 mt-1">${ltr}</span>
