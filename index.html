@@ -6959,11 +6959,12 @@
             const status = document.getElementById('pixel-town-status');
             if (!interaction) return;
             const nearest = getNearestPixelNpc();
-            const close = nearest && nearest.distance <= .85;
             const chapter = nextTownChapter();
-            const available = !chapter || chapter === nearest.npc || pixelTownState.completed.includes(nearest.npc.id);
-            interaction.disabled = !close || !available;
-            interaction.innerText = close && available ? `Bicara: ${nearest.npc.name.split(' • ')[0]}` : 'Dekati warga';
+            const target = chapter || nearest?.npc;
+            const distance = target ? Math.hypot(pixelTownState.x - target.x, pixelTownState.y - target.y) : Infinity;
+            const close = distance <= .85;
+            interaction.disabled = Boolean(activePixelNpcId) || !target;
+            interaction.innerText = close ? `Bicara: ${target.name.split(' • ')[0]}` : `Dekati ${target?.name.split(' • ')[0] || 'warga'}`;
             if (status) status.innerText = chapter
                 ? 'Bab ' + (pixelTownState.completed.length + 1) + ' dari 8 · Temui ' + chapter.name + ' ' + townBearing(chapter)
                 : 'Pesta dimulai! Semua bab selesai. Kamu boleh mengunjungi warga lagi.';
@@ -6976,10 +6977,43 @@
         const townDirections = {left:[-1,0], right:[1,0], up:[0,1], down:[0,-1]};
         const townKeys = {arrowleft:'left', a:'left', arrowright:'right', d:'right', arrowup:'up', w:'up', arrowdown:'down', s:'down'};
         const heldTownInputs = new Map();
+        let autoTownNpc = null;
+        let autoTownPath = [];
         let townFrame = 0, lastTownFrame = 0;
+
+        function findTownApproachPath(npc) {
+            const start = { x: Math.floor(pixelTownState.x), y: Math.floor(pixelTownState.y) };
+            const key = (x, y) => `${x},${y}`;
+            const queue = [start];
+            const previous = new Map([[key(start.x, start.y), null]]);
+            let goal = null;
+            const directions = [[1,0],[-1,0],[0,1],[0,-1]];
+            for (let head = 0; head < queue.length; head++) {
+                const cell = queue[head];
+                if (Math.hypot(cell.x + .5 - npc.x, cell.y + .5 - npc.y) <= .65) {
+                    goal = cell;
+                    break;
+                }
+                for (const [dx,dy] of directions) {
+                    const x = cell.x + dx, y = cell.y + dy, id = key(x,y);
+                    if (previous.has(id) || !canWalkTown(x + .5, y + .5)) continue;
+                    previous.set(id, key(cell.x,cell.y));
+                    queue.push({x,y});
+                }
+            }
+            if (!goal) return null;
+            const path = [];
+            for (let id = key(goal.x,goal.y); id; id = previous.get(id)) {
+                const [x,y] = id.split(',').map(Number);
+                path.push({x:x + .5,y:y + .5});
+            }
+            return path.reverse();
+        }
 
         function stopTownWalk() {
             heldTownInputs.clear();
+            autoTownNpc = null;
+            autoTownPath = [];
             cancelAnimationFrame(townFrame);
             if (townFrame) savePixelTownState();
             townFrame = lastTownFrame = 0;
@@ -6987,14 +7021,27 @@
         }
 
         function walkTown(time) {
-            if (!heldTownInputs.size || activePixelNpcId || !document.getElementById('tab-game').classList.contains('active')) return stopTownWalk();
-            const scene = document.getElementById('pixel-town-scene');
+            if ((!heldTownInputs.size && !autoTownNpc) || activePixelNpcId || !document.getElementById('tab-game').classList.contains('active')) return stopTownWalk();
             const step = Math.min(time - (lastTownFrame || time), 48) * .0034;
             lastTownFrame = time;
             let dx = 0, dy = 0;
-            for (const dir of new Set(heldTownInputs.values())) {
-                dx += townDirections[dir][0];
-                dy += townDirections[dir][1];
+            if (autoTownNpc) {
+                const waypoint = autoTownPath[0];
+                if (waypoint && Math.hypot(pixelTownState.x - waypoint.x, pixelTownState.y - waypoint.y) < .14) autoTownPath.shift();
+                if (Math.hypot(pixelTownState.x - autoTownNpc.x, pixelTownState.y - autoTownNpc.y) <= .72 || !autoTownPath.length) {
+                    autoTownNpc = null;
+                    autoTownPath = [];
+                } else {
+                    const next = autoTownPath[0];
+                    dx = next.x - pixelTownState.x;
+                    dy = pixelTownState.y - next.y;
+                }
+            }
+            if (!autoTownNpc) {
+                for (const dir of new Set(heldTownInputs.values())) {
+                    dx += townDirections[dir][0];
+                    dy += townDirections[dir][1];
+                }
             }
             const length = Math.hypot(dx, dy) || 1;
             const nextX = pixelTownState.x + dx*step/length;
@@ -7004,11 +7051,14 @@
             if (dx) townFacing = Math.sign(dx);
             drawTown(time, Boolean(dx || dy));
             updatePixelTownControls();
-            townFrame = requestAnimationFrame(walkTown);
+            if (heldTownInputs.size || autoTownNpc) townFrame = requestAnimationFrame(walkTown);
+            else townFrame = lastTownFrame = 0;
         }
 
         function startTownWalk(input, dir) {
             if (activePixelNpcId) return;
+            autoTownNpc = null;
+            autoTownPath = [];
             heldTownInputs.set(input, dir);
             if (!townFrame) townFrame = requestAnimationFrame(walkTown);
         }
@@ -7036,9 +7086,23 @@
         document.addEventListener('keyup', e => heldTownInputs.delete(e.key.toLowerCase()));
 
         function interactPixelTown() {
-            const {npc, distance} = getNearestPixelNpc();
-            const chapter = nextTownChapter();
-            if (distance > .85 || activePixelNpcId || (chapter !== npc && !pixelTownState.completed.includes(npc.id))) return;
+            if (activePixelNpcId) return;
+            const nearest = getNearestPixelNpc();
+            const npc = nextTownChapter() || nearest?.npc;
+            if (!npc) return;
+            const distance = Math.hypot(pixelTownState.x - npc.x, pixelTownState.y - npc.y);
+            if (distance > .85) {
+                const path = findTownApproachPath(npc);
+                if (!path) {
+                    showToast('Jalurnya belum ditemukan. Coba dekati warga dengan tombol arah.');
+                    return;
+                }
+                heldTownInputs.clear();
+                autoTownNpc = npc;
+                autoTownPath = path;
+                if (!townFrame) townFrame = requestAnimationFrame(walkTown);
+                return;
+            }
             stopTownWalk();
             activePixelNpcId = npc.id;
             townWord = npc.word;
