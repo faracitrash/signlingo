@@ -4731,7 +4731,7 @@
             // cannot be blocked by a duplicate/false second-hand detection.
             if (handsModel) handsModel.setOptions({
                 maxNumHands: sys === 'SIBI' ? 1 : 2,
-                modelComplexity: 1,
+                modelComplexity: sys === 'BISINDO' && isMobileLiteDevice() ? 0 : 1,
                 minDetectionConfidence: 0.48,
                 minTrackingConfidence: sys === 'BISINDO' && isMobileLiteDevice() ? 0.48 : 0.55
             });
@@ -5325,7 +5325,7 @@
                     // MediaPipe menjalankan ulang deteksi ketika tracking gagal; nilai lebih tinggi dapat menambah latency.
                     handsModel.setOptions({
                         maxNumHands: signSystem === 'SIBI' ? 1 : 2,
-                        modelComplexity: 1,
+                        modelComplexity: signSystem === 'BISINDO' && isMobileLiteDevice() ? 0 : 1,
                         minDetectionConfidence: 0.48,
                         minTrackingConfidence: signSystem === 'BISINDO' && isMobileLiteDevice() ? 0.48 : 0.55
                     });
@@ -5365,9 +5365,12 @@
                     showCameraError('Koneksi kamera terputus', 'Periksa izin kamera atau tutup aplikasi lain yang memakai kamera, lalu coba lagi.');
                 }, { once: true }));
 
+                let lastBisindoVideoTime = -1;
                 const processVideoLoop = async () => {
                     if (requestId !== cameraStartGeneration || cameraStream !== pendingStream) return;
-                    if (videoElement.readyState >= 2 && handsModel && !isFrameBusy && !keypointNet.isTraining) {
+                    const videoTime = videoElement.currentTime;
+                    const freshFrame = signSystem !== 'BISINDO' || videoTime !== lastBisindoVideoTime;
+                    if (freshFrame && videoElement.readyState >= 2 && handsModel && !isFrameBusy && !keypointNet.isTraining) {
                         isFrameBusy = true;
                         try {
                             let inferenceFrame = videoElement;
@@ -5377,7 +5380,7 @@
                                     bisindoInputCtx = bisindoInputCanvas.getContext('2d', { willReadFrequently: false });
                                 }
                                 const sourceW = videoElement.videoWidth || 640, sourceH = videoElement.videoHeight || 480;
-                                const scale = isMobileLiteDevice() ? Math.min(1, 640 / sourceW) : 1;
+                                const scale = isMobileLiteDevice() ? Math.min(1, 640 / Math.max(sourceW, sourceH)) : 1;
                                 const fw = Math.max(1, Math.round(sourceW * scale));
                                 const fh = Math.max(1, Math.round(sourceH * scale));
                                 if (bisindoInputCanvas.width !== fw || bisindoInputCanvas.height !== fh) {
@@ -5390,6 +5393,7 @@
                                 inferenceFrame = bisindoInputCanvas;
                             }
                             await handsModel.send({ image: inferenceFrame });
+                            lastBisindoVideoTime = videoTime;
                             if (!cameraFirstFrameReady && requestId === cameraStartGeneration) {
                                 cameraFirstFrameReady = true;
                                 if (loadingHint) loadingHint.classList.add('hidden');
@@ -5543,15 +5547,18 @@
             const handCount=basePrediction.handCount, dims=handCount*63, ranked=[];
             const reflected = reflectPoseFeatures(basePrediction.features);
             for(const [letter,samples] of Object.entries(bisindoCustomPoses)) {
-                const distances=[];
+                let first = Infinity, second = Infinity, third = Infinity, count = 0;
                 for(const sample of samples||[]) {
                     if(sample.handCount!==handCount || !Array.isArray(sample.features) || sample.features.length!==126) continue;
-                    distances.push(poseMatchDistance(basePrediction.features, sample.features, reflected, dims));
+                    const d = poseMatchDistance(basePrediction.features, sample.features, reflected, dims);
+                    if (d < first) { third = second; second = first; first = d; }
+                    else if (d < second) { third = second; second = d; }
+                    else if (d < third) third = d;
+                    count++;
                 }
-                if(distances.length){
-                    distances.sort((a,b)=>a-b);
-                    const nearest=distances.slice(0,Math.min(3,distances.length));
-                    ranked.push({letter,distance:nearest.reduce((a,b)=>a+b,0)/nearest.length});
+                if (count) {
+                    const sum = first + (count >= 2 ? second : 0) + (count >= 3 ? third : 0);
+                    ranked.push({letter, distance: sum / Math.min(count, 3)});
                 }
             }
             ranked.sort((a,b)=>a.distance-b.distance);
@@ -5679,6 +5686,8 @@
                 const featureAlpha = isMobileLiteDevice() ? 0.72 : 0.5;
                 for(let i=0;i<126;i++) bisindoHFEmaFeatures[i]=featureAlpha*raw[i]+(1-featureAlpha)*bisindoHFEmaFeatures[i];
             }
+            const personal = predictBisindoCustomPose({features: bisindoHFEmaFeatures, handCount: extracted.handCount});
+            if (personal) return personal;
             const scaled=new Float64Array(126);
             for(let i=0;i<126;i++) scaled[i]=(bisindoHFEmaFeatures[i]-BISINDO_HF_SCALER_MEAN[i])/BISINDO_HF_SCALER_SCALE[i];
             const scores=new Float64Array(BISINDO_HF_CLASSES.length);
@@ -5787,7 +5796,9 @@
                 }
 
                 // Update 63-D Keypoint Radar
-                keypointNet.drawRadar(displayLandmarksArr[0], skeletonColor);
+                if (document.getElementById('camera-advanced-settings')?.open) {
+                    keypointNet.drawRadar(displayLandmarksArr[0], skeletonColor);
+                }
 
                 // Live Fine-Tuning recording
                 if (isRecordingTFCalibration) {
@@ -5908,13 +5919,12 @@
                 const calibratedPrediction = signSystem === 'SIBI' ? keypointNet.predictCalibratedTop3(landmarksArr[0]) : null;
                 const isPersonalCalibration = !!calibratedPrediction && keypointNet.customTrainedLettersSet.has(calibratedPrediction.letter) && calibratedPrediction.confidence >= 68 && calibratedPrediction.margin >= 14;
                 const bisindoHFPrediction = signSystem === 'BISINDO' ? predictBisindoHF(landmarksArr, handednessArr) : null;
-                const bisindoPersonalPrediction = signSystem === 'BISINDO' ? predictBisindoCustomPose(bisindoHFPrediction) : null;
                 const useCalibratedPrediction = !!calibratedPrediction && (['D','E','G','I','Q','S','T','X'].includes(calibratedPrediction.letter) || isPersonalCalibration);
                 const useSvmPrediction = !useCalibratedPrediction && !!svmPrediction && svmPrediction.confidence >= 60 && svmPrediction.margin >= 12;
                 const useBisindoHF = signSystem === 'BISINDO' && !!bisindoHFPrediction;
-                let rawResult = useBisindoHF ? (bisindoPersonalPrediction || bisindoHFPrediction) :
+                let rawResult = useBisindoHF ? bisindoHFPrediction :
                     (useCalibratedPrediction ? calibratedPrediction : (useSvmPrediction ? svmPrediction : heuristicResult));
-                let top3List = useBisindoHF ? (bisindoPersonalPrediction || bisindoHFPrediction).top3 :
+                let top3List = useBisindoHF ? bisindoHFPrediction.top3 :
                     (useCalibratedPrediction ? calibratedPrediction.top3
                         : (useSvmPrediction ? svmPrediction.top3 : keypointNet.predictTop3(landmarksArr[0], heuristicResult)));
                 const bisindoOneHandBlocked = useBisindoHF && landmarksArr.length < 2 &&
