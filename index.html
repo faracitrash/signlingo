@@ -5128,19 +5128,19 @@
                 const fingerMotion = ((tipSpeeds[0] || 0) + (tipSpeeds[1] || 0)) / 2;
                 const palmMotion = [0, 5, 9, 13, 17].reduce((sum, i) => sum + Math.hypot(curr[i].x - prev[i].x, curr[i].y - prev[i].y) / handScale, 0) / 5;
                 const motion = Math.max(fingerMotion, palmMotion);
-                const mobileBisindoVisual = signSystem === 'BISINDO' && isMobileLiteDevice();
-                const alpha = mobileBisindoVisual
-                    ? Math.max(0.28, Math.min(0.82, 0.28 + motion * 2.8))
+                const bisindoVisual = signSystem === 'BISINDO';
+                const alpha = bisindoVisual
+                    ? Math.max(0.19, Math.min(0.78, 0.19 + motion * 2.6))
                     : Math.max(0.22, Math.min(0.76, 0.22 + motion * 2.8));
 
-                // On mobile BISINDO, react faster to real bends while still smoothing tiny landmark noise.
+                // Smooth every BISINDO joint together so the skeleton keeps its shape while fingers bend or cross.
                 stabilized.push(curr.map((p, i) => {
                     const jointSpeed = Math.hypot(p.x - prev[i].x, p.y - prev[i].y) / handScale;
-                    const jointAlpha = VISUAL_DISTAL_JOINTS.has(i)
-                        ? (mobileBisindoVisual
-                            ? Math.max(0.25, Math.min(0.78, 0.25 + jointSpeed * 1.8))
-                            : Math.max(0.18, Math.min(0.58, 0.18 + jointSpeed * 1.6)))
-                        : alpha;
+                    const jointAlpha = bisindoVisual
+                        ? Math.max(alpha, Math.min(0.82, 0.19 + jointSpeed * 2.2))
+                        : (VISUAL_DISTAL_JOINTS.has(i)
+                            ? Math.max(0.18, Math.min(0.58, 0.18 + jointSpeed * 1.6))
+                            : alpha);
                     return {
                         x: jointAlpha * p.x + (1 - jointAlpha) * prev[i].x,
                         y: jointAlpha * p.y + (1 - jointAlpha) * prev[i].y,
